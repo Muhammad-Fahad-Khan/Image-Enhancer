@@ -35,11 +35,13 @@ def test_tiles_match_whole_image():
 def test_lock_restores_original():
     lr = torch.rand(1, 3, 40, 30) * 0.8 + 0.1
     wrong = F.interpolate(lr, scale_factor=4, mode="bicubic") * 0.7 + 0.2  # colour shift
-    locked = lock_to_original(wrong, lr)
-    drift_before = (F.interpolate(wrong, size=(40, 30), mode="area") - lr).abs().mean()
-    drift_after = (F.interpolate(locked, size=(40, 30), mode="area") - lr).abs().mean()
-    assert drift_after < drift_before / 20
-    assert drift_after < 0.005
+    for coarse in (1, 2, 4):  # strict, balanced, colour: each must match the original at its own resolution
+        size = (40 // coarse, 30 // coarse)
+        target = F.interpolate(lr, size=size, mode="area")
+        locked = lock_to_original(wrong, lr, coarse)
+        drift_before = (F.interpolate(wrong, size=size, mode="area") - target).abs().mean()
+        drift_after = (F.interpolate(locked, size=size, mode="area") - target).abs().mean()
+        assert drift_after < drift_before / 20 and drift_after < 0.005, coarse
 
 
 def test_enhance_sizes_modes_and_alpha():
@@ -65,3 +67,14 @@ def test_save_keeps_colour_profile_and_exif(tmp_path):
     save(enhance(src, FakeModel(), scale=2), src, tmp_path / "out.png")
     out = Image.open(tmp_path / "out.png")
     assert out.info["icc_profile"] == icc and out.getexif()[0x010F] == "TestCam"
+
+
+def test_detail_crop_finds_the_detailed_area():
+    from app import detail_crop
+
+    src = Image.new("RGB", (100, 80), "grey")
+    src.paste(Image.fromarray(np.random.randint(0, 256, (20, 20, 3), dtype=np.uint8)), (70, 50))
+    out = src.resize((400, 320))
+    before, after = detail_crop(src, out, size=80)
+    assert before.size == after.size == (80, 80)
+    assert np.asarray(after).std() > 20  # landed on the noisy patch, not the flat grey

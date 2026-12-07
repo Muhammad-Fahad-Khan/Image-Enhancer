@@ -18,18 +18,20 @@ This tool does two things differently:
    shrinking it back down gives your original image again. Colours, tones, shapes and
    composition are therefore pinned to your original; the AI can only add fine detail.
 
+The lock has four levels. Pick how closely the result must match the original:
+
+| Lock                   | Matches the original at | Result                                                        |
+|------------------------|-------------------------|---------------------------------------------------------------|
+| `balanced` (default)   | half resolution         | True colours and shapes; blur and JPEG grain get cleaned up.  |
+| `strict`               | every pixel             | Closest to the original, but keeps its grain and softness.    |
+| `colour`               | quarter resolution      | Only colours and tones locked. Cleanest, most "AI" look.      |
+| `off`                  | not checked             | Raw AI output. Can shift colours. For comparison only.        |
+
 It also keeps your image's **colour profile (ICC)** and **EXIF**, and **transparency**, and saves
 lossless **PNG**, so the result displays exactly like the original, only bigger.
 
-Measured on a test image shrunk 4× and upscaled back. "Drift" is how far the result strays
-from the input, on a 0–255 scale; lower is more faithful:
-
-| Method                          | Drift |
-|---------------------------------|------:|
-| Typical GAN enhancer (raw)      | 10.01 |
-| Plain bicubic resize            |  3.02 |
-| This tool, `sharp` preset       |  0.34 |
-| This tool, default (`faithful`) |  0.10 |
+On a test image, a typical GAN enhancer strayed from the original by 10 levels (out of 255)
+on average and rewrote text. This tool with `--lock strict` stays within 0.1 levels.
 
 ## Install
 
@@ -57,7 +59,11 @@ python app.py
 ```
 
 Open the link it prints (usually <http://127.0.0.1:7860>), drop in an image, press **Enhance**,
-compare with the before/after slider, and download the full-resolution PNG.
+and download the full-resolution PNG.
+
+The page shows two comparisons. The **100% zoom** slider picks the most detailed part of your image
+and shows a plain resize next to the enhanced version. That is where you see the difference. The
+**whole image** slider is shrunk to fit your screen, so at that size the two look almost the same.
 
 ### From the command line
 
@@ -67,6 +73,7 @@ python enhance.py photo.jpg --scale 2            # 2x
 python enhance.py holiday_folder/ -o upscaled/   # a whole folder
 python enhance.py photo.jpg --model sharp        # crisper, but may repaint fine texture
 python enhance.py photo.jpg --strength 0.6       # less AI detail, closer to a plain resize
+python enhance.py photo.jpg --lock strict        # pixel-exact to the original
 ```
 
 | Option          | What it does                                                                     |
@@ -74,7 +81,7 @@ python enhance.py photo.jpg --strength 0.6       # less AI detail, closer to a p
 | `--scale`       | 2, 3 or 4 (any value above 1 up to 4 works). Default 4.                           |
 | `--model`       | `faithful` (default), `sharp`, or a path to any model file (see below).           |
 | `--strength`    | 0–1. How much AI detail to add. 1 = full, 0 = plain resize.                       |
-| `--no-lock`     | Turns off the fidelity lock. Only for comparison.                                 |
+| `--lock`        | `balanced` (default), `strict`, `colour` or `off`. See the table above.           |
 | `--tile`        | Image piece size (default 512). Lower it, e.g. 256, if you run out of memory.     |
 | `-o`            | Output folder.                                                                    |
 
